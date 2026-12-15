@@ -1,0 +1,4 @@
+{
+  "webhook_url": "https://api.telegram.org/bot<TOKEN>/sendMessage",
+  "chat_id": "<CHAT_ID>"
+}

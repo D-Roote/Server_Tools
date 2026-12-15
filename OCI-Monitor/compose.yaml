@@ -1,0 +1,35 @@
+services:
+  monitor:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp
+    volumes:
+      - state:/data
+      - /etc/fstab:/host-root-marker:ro
+      - docker-metrics:/docker-metrics:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "3"
+  docker-metrics:
+    build: .
+    command: ["python", "-m", "oci_monitor.docker_metrics"]
+    restart: unless-stopped
+    network_mode: none
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - docker-metrics:/docker-metrics
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+volumes:
+  state:
+  docker-metrics:

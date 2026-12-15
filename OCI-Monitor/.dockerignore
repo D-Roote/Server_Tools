@@ -1,0 +1,4 @@
+**
+!oci_monitor/
+!oci_monitor/*.py
+!requirements.txt
