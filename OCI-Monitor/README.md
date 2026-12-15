@@ -32,15 +32,16 @@ Ubuntu 서버(OCI Ampere A1)에서 Docker로 실행하는 기준입니다.
 
 ### 1. 사전 준비 (OCI 콘솔)
 
-1. **Oracle Cloud Agent 플러그인** · 인스턴스 상세 → *Oracle Cloud Agent* 탭에서 **Compute Instance Monitoring**을 활성화합니다. 메모리 지표는 이 플러그인이 있어야 수집됩니다.
+1. **Oracle Cloud Agent 플러그인** · 인스턴스 상세 → *관리* 탭 → *Oracle Cloud Agent*에서 **Compute Instance Monitoring**을 활성화합니다. 메모리 지표는 이 플러그인이 있어야 수집됩니다.
 2. **동적 그룹** · *Identity & Security → Domains → Dynamic groups*에서 아래 규칙으로 그룹(예: `oci-monitor-dg`)을 만듭니다.
    ```
    ANY {instance.id = '<INSTANCE_OCID>'}
    ```
-3. **정책** · *Identity & Security → Policies*에서 대상 구획에 정책을 추가합니다.
+3. **정책** · *Identity & Security → Policies*에서 정책을 추가합니다. 동적 그룹이 `Default` 도메인에 있으면 그룹 이름 앞에 도메인을 붙입니다.
    ```
-   Allow dynamic-group oci-monitor-dg to read metrics in compartment <구획 이름>
+   Allow dynamic-group 'Default'/'oci-monitor-dg' to read metrics in tenancy
    ```
+   `tenancy`는 계정 전체(루트 구획)를 뜻하는 키워드라서, 하위 구획을 포함해 모든 구획의 지표를 읽을 수 있습니다. 특정 구획으로 제한하려면 `in compartment <구획 이름>`으로 바꾸면 됩니다.
 4. **OCID 확인** · `INSTANCE_OCID`는 인스턴스 상세 화면, `COMPARTMENT_OCID`는 인스턴스가 속한 구획 상세 화면에서 복사합니다.
 
 ### 2. 텔레그램 봇 준비
