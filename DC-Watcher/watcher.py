@@ -15,7 +15,13 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, SoupStrainer
+
+try:  # lxml이 있으면 html.parser보다 파싱이 훨씬 빠르므로 CPU 사용량이 줄어듭니다.
+    import lxml  # noqa: F401
+    HTML_PARSER = "lxml"
+except ImportError:
+    HTML_PARSER = "html.parser"
 
 HERE = Path(__file__).resolve().parent
 TARGETS_FILE = HERE / "targets.json"
@@ -52,7 +58,7 @@ def read_json(path: Path) -> dict:
     return data
 
 
-def poll_interval(targets: dict) -> float:
+def poll_interval() -> float:
     key = "POLL_INTERVAL_SECONDS"
     value = os.environ.get(key)
     env_file = HERE / ".env"
@@ -62,7 +68,7 @@ def poll_interval(targets: dict) -> float:
             if separator and name.strip().removeprefix("export ").strip() == key:
                 value = setting.split("#", 1)[0].strip().strip("\"'")
     if value is None:
-        value = targets.get("poll_interval_seconds", 60)
+        value = 60
     try:
         interval = float(str(value))
     except ValueError:
@@ -76,7 +82,7 @@ def load_settings() -> tuple[dict, dict]:
     targets_cfg = read_json(TARGETS_FILE)
     telegram_cfg = read_json(TELEGRAM_FILE)
 
-    targets_cfg["poll_interval_seconds"] = poll_interval(targets_cfg)
+    targets_cfg["poll_interval_seconds"] = poll_interval()
 
     max_pages = int(targets_cfg.get("max_pages_per_check", 3))
     if not 1 <= max_pages <= 10:
@@ -146,7 +152,8 @@ def save_state(state: dict[str, int]) -> None:
 
 
 def parse_posts(html: str, target: dict) -> list[Post]:
-    soup = BeautifulSoup(html, "html.parser")
+    # 사이드바 등 글 목록과 무관한 부분은 트리로 만들지 않아 CPU 사용량을 줄입니다.
+    soup = BeautifulSoup(html, HTML_PARSER, parse_only=SoupStrainer("table", class_="gall_list"))
     if soup.select_one("table.gall_list") is None:
         raise ValueError("글 목록 테이블을 찾지 못했습니다. 페이지 구조나 접근 제한을 확인하세요.")
 
@@ -156,7 +163,8 @@ def parse_posts(html: str, target: dict) -> list[Post]:
     head_name = str(target.get("head_name", "")).strip()
 
     posts: dict[int, Post] = {}
-    for row in soup.select("table.gall_list tr.ub-content.us-post"):
+    rows = soup.select("table.gall_list tr.ub-content.us-post")
+    for row in rows:
         # 공지/설문/광고 행도 data-no를 가지므로, 화면에 표시되는 번호 칸이 숫자인 행만 사용합니다.
         # (공지 번호가 기준점으로 잡히면 실제 새 글 알림이 누락될 수 있음)
         num_cell = row.select_one("td.gall_num")
@@ -187,7 +195,7 @@ def parse_posts(html: str, target: dict) -> list[Post]:
         )
         posts[number] = Post(number=number, title=title, url=post_url, writer=writer)
 
-    if soup.select("table.gall_list tr.ub-content.us-post") and not posts:
+    if rows and not posts:
         raise ValueError("게시글 행은 있지만 게시글을 파싱하지 못했습니다. HTML 구조를 확인하세요.")
     return sorted(posts.values(), key=lambda p: p.number, reverse=True)
 

@@ -46,7 +46,7 @@ sudo systemctl stop dc-watcher
 
 기존 설치는 서비스 중지 후 기존 설치 폴더에 수정본을 덮어쓰고 `bash install_service.sh`를 실행하세요. 배포본에는 운영 중인 `telegram.json`, `targets.json`, `state.json`, `.env`, `.venv`가 포함되지 않습니다.
 
-`.env`에 `POLL_INTERVAL_SECONDS=0.5`처럼 양의 정수 또는 소수를 지정하세요. 설정 우선순위는 프로세스 환경 변수 → 스크립트 폴더의 `.env` → 기존 `targets.json`의 `poll_interval_seconds` → 기본값 60초입니다. 설정 변경 후 `sudo systemctl restart dc-watcher`로 적용합니다. 기존 JSON 주기를 유지하려면 `.env`를 만들지 않거나 `POLL_INTERVAL_SECONDS` 줄을 지우세요(설치 절차의 `cp -n .env.example .env`는 60초가 적힌 `.env`를 만듭니다).
+`.env`에 `POLL_INTERVAL_SECONDS=0.5`처럼 양의 정수 또는 소수를 지정하세요. 설정 우선순위는 프로세스 환경 변수 → 스크립트 폴더의 `.env` → 기본값 60초입니다. 설정 변경 후 `sudo systemctl restart dc-watcher`로 적용합니다.
 
 정상 조회에서는 한 차례 처리 시간을 주기에서 차감하고 남은 시간만 기다립니다. 처리가 주기보다 길면 끝난 직후 다음 조회를 시작합니다. 오류 시에는 30초 이상(조회 간격의 2배 중 큰 값)에서 시작해 최대 10분까지 재시도 대기 시간을 늘립니다. 새 글이 급격히 증가하거나 장애가 길어질 때는 `max_pages_per_check`를 늘릴 수 있지만 요청 횟수도 늘어납니다.
 
