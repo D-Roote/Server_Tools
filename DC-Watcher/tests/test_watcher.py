@@ -119,8 +119,7 @@ class TelegramTests(unittest.TestCase):
     def test_telegram_exception_does_not_expose_token(self):
         class FakeSession:
             def post(self, url, json, timeout):
-                raise requests.exceptions.ConnectionError(f"Failed: {url}")
-        import requests
+                raise watcher.requests.RequestsError(f"Failed: {url}")
         with self.assertRaises(RuntimeError) as captured:
             watcher.send_telegram(FakeSession(), {
                 'webhook_url': 'https://api.telegram.org/botSECRET/sendMessage',

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
-import requests
+from curl_cffi import requests
 from bs4 import BeautifulSoup, SoupStrainer
 
 try:  # lxml이 있으면 html.parser보다 파싱이 훨씬 빠르므로 CPU 사용량이 줄어듭니다.
@@ -28,6 +28,10 @@ TARGETS_FILE = HERE / "targets.json"
 TELEGRAM_FILE = HERE / "telegram.json"
 STATE_FILE = HERE / "state.json"
 LOG = logging.getLogger("dcwatch")
+
+# 디시인사이드 앞단 Cloudflare가 일반 HTTP 클라이언트의 TLS 지문을 챌린지로 막으므로
+# 브라우저 TLS 지문을 흉내 내는 curl_cffi를 사용합니다.
+IMPERSONATE = "chrome"
 
 HEADERS = {
     "User-Agent": (
@@ -249,7 +253,7 @@ def send_telegram(session: requests.Session, telegram: dict, message: str) -> No
                 },
                 timeout=(5, 12),
             )
-        except requests.RequestException as exc:
+        except requests.RequestsError as exc:
             # 예외 메시지에는 봇 토큰이 들어간 URL이 있을 수 있으므로 노출하지 않음
             raise RuntimeError(f"Telegram 연결 오류: {type(exc).__name__}") from None
 
@@ -323,7 +327,7 @@ def main() -> int:
         LOG.error("설정 또는 상태 파일 오류: %s", exc)
         return 1
 
-    with requests.Session() as session:
+    with requests.Session(impersonate=IMPERSONATE) as session:
         if args.test_telegram:
             try:
                 send_telegram(session, telegram, "✅ 디시인사이드 새 글 알림 테스트 성공")
@@ -343,7 +347,7 @@ def main() -> int:
                 for target in settings["targets"]:
                     try:
                         poll_one(session, target, telegram, state, settings["max_pages_per_check"])
-                    except (requests.RequestException, RuntimeError, ValueError) as exc:
+                    except (requests.RequestsError, RuntimeError, ValueError) as exc:
                         LOG.warning("조회/알림 오류 [%s]: %s", state_key(target), exc)
                         had_error = True
                 if args.once:
